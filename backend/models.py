@@ -1,46 +1,49 @@
-from sqlalchemy import Column, Integer, String, Text, Numeric, ForeignKey, Enum, TIMESTAMP, func
+from sqlalchemy import Column, Integer, String, Text, Numeric, ForeignKey, Enum, Boolean, TIMESTAMP, DateTime, func
 from sqlalchemy.orm import relationship
-from database import Base
+from sqlalchemy.sql import func
+from .database import Base
+import enum
 
-class BillOfLading(Base):
-    """
-    Main table for shipment headers. 
-    Security: Includes 'username' to ensure data isolation between users.
-    """
-    __tablename__ = "bills_of_lading"
+class User(Base):
+    __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
-    username = Column(String(50), nullable=False) 
-    # Example: 'ONEYDXBF07691600'
-    bl_number = Column(String(100), unique=True, nullable=False, index=True)
-    shipper_name = Column(Text)
-    consignee_name = Column(Text)
-    vessel_name = Column(String(255))
-    port_of_loading = Column(String(100))
-    port_of_discharge = Column(String(100))
-    # Numeric(12, 3) captures precision for weights like 48289.920
-    total_gross_weight = Column(Numeric(12, 3))
-    raw_description = Column(Text)
-    created_at = Column(TIMESTAMP, server_default=func.now())
+    email = Column(String(255), unique=True, index=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    full_name = Column(String(255))
+    is_active = Column(Boolean, default=True)
 
-    containers = relationship("Container", back_populates="owner_bl", cascade="all, delete-orphan")
+class AnalysisStatus(enum.Enum):
+    PENDING = "pending"
+    ANALYZED = "analyzed"
+    VERIFIED = "verified"
+    
+class BillOfLading(Base):
+    __tablename__ = "bill_of_lading"
+
+    id = Column(Integer, primary_key=True, index=True)
+    bl_number = Column(String(100), unique=True, index=True, nullable=False)
+    consignee = Column(String(255), nullable=True)
+    file_path = Column(String(500), nullable=False) # Path to the PDF/Image
+    user_id = Column(Integer, ForeignKey("users.id"))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # Relationships
+    owner = relationship("User", back_populates="bl_records")
+    containers = relationship("Container", back_populates="bl_parent", cascade="all, delete-orphan")
 
 class Container(Base):
-    """
-    Detailed container information linked to a Bill of Lading.
-    """
     __tablename__ = "containers"
 
     id = Column(Integer, primary_key=True, index=True)
-    bl_id = Column(Integer, ForeignKey("bills_of_lading.id", ondelete="CASCADE"))
-    container_number = Column(String(20)) # e.g., 'TRHU4488119'
-    container_type = Column(String(20))   # e.g., '40HC'
-    seal_number = Column(String(50))      # e.g., 'FX38844441'
-    packages_count = Column(Integer)      # e.g., 600
-    container_weight = Column(Numeric(12, 3)) 
+    bl_id = Column(Integer, ForeignKey("bill_of_lading.id"))
+    container_number = Column(String(20), index=True, nullable=False)
+    container_type = Column(String(50), nullable=True) # e.g., 40HC, 20FT
 
-    owner_bl = relationship("BillOfLading", back_populates="containers")
-
+    # Relationships
+    bl_parent = relationship("BillOfLading", back_populates="containers")
+    analysis = relationship("ShipmentAnalysis", back_populates="container", uselist=False, cascade="all, delete-orphan")
+    
 class HSCode(Base):
     """
     Lookup table for Ghana Customs Tariff rates.
@@ -56,6 +59,7 @@ class HSCode(Base):
     covid_levy = Column(Numeric(5, 2), default=1.00)
 
 class LegalNote(Base):
+
     """
     Stores Section and Chapter notes for AI-assisted legal defense.
     """
@@ -66,3 +70,25 @@ class LegalNote(Base):
     chapter_number = Column(Integer)
     note_type = Column(Enum('SECTION', 'CHAPTER'))
     content = Column(Text, nullable=False)
+
+class ShipmentAnalysis(Base):
+    __tablename__ = "shipment_analysis"
+
+    id = Column(Integer, primary_key=True, index=True)
+    container_id = Column(Integer, ForeignKey("containers.id"))
+    
+    # Text Data
+    raw_description = Column(Text, nullable=True) # From OCR/Parser
+    edited_description = Column(Text, nullable=True) # After User Review
+    
+    # AI Results
+    suggested_hscode = Column(String(20), nullable=True)
+    confidence_score = Column(Float, nullable=True)
+    
+    # Final Decision
+    final_hscode = Column(String(20), nullable=True)
+    status = Column(Enum(AnalysisStatus), default=AnalysisStatus.PENDING)
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # Relationships
+    container = relationship("Container", back_populates="analysis")

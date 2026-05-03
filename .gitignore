@@ -1,1 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
 .env
+
+# Logistics Specific
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Environments
+.venv/
+env/

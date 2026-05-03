@@ -1,15 +1,21 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status,Depends, File, UploadFile
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from typing import List
 from google import genai
 import json
-
+from dotenv import load_dotenv
 from database import engine, get_db
 from models import Base, BillOfLading, Container
 from schemas import BLCreate, BLResponse
 from parser import FreightParser
 from services.pdf_handler import PDFHandler
+from routes import auth,shipments # Adjust import based on your folder structure
+import os
+
+# Load environment variables
+load_dotenv()
 
 # 1. Initialize Database Tables
 Base.metadata.create_all(bind=engine)
@@ -23,11 +29,20 @@ app = FastAPI(title="Freight HSCode Advisor API")
 # In production, replace "*" with your specific frontend domain
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], 
+    allow_origins=["http://localhost:3000"], # Standard React port
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Include Routers
+app.include_router(auth.router)
+app.include_router(shipments.router)
+
+# 
+@app.get("/")
+def health_check():
+    return {"status": "online", "security": "CORS_active", "database": "connected"}
 
 # 3. Endpoint: Process Raw Text (The "Dry Run")
 @app.post("/process-bl", response_model=BLCreate, status_code=status.HTTP_200_OK)
@@ -148,7 +163,3 @@ async def analyze_shipment(description: str):
             status_code=500, 
             detail=f"HS Code Advisor failed: {str(e)}"
         )
-        
-@app.get("/health")
-def health_check():
-    return {"status": "online", "security": "CORS_active", "database": "connected"}
