@@ -5,8 +5,8 @@ from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 # Internal imports
-from .. import models, database
-from .auth import get_current_user
+from backend import models, database
+from backend.routes.auth import get_current_user
 from ..utils.parser import extract_text_from_file
 from ..utils.ai_structurer import analyze_document_structure
 

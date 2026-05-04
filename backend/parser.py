@@ -1,7 +1,7 @@
 import re
 from decimal import Decimal
 from typing import Dict, Any, List
-from schemas import BLCreate, ContainerCreate
+from backend.schemas import BLCreate, ContainerCreate
 
 class FreightParser:
     """

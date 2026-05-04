@@ -1,7 +1,7 @@
-from sqlalchemy import Column, Integer, String, Text, Numeric, ForeignKey, Enum, Boolean, TIMESTAMP, DateTime, func
+from sqlalchemy import Column, Integer, String, Text, Numeric, Float, ForeignKey, Enum, Boolean, DateTime, TIMESTAMP, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from .database import Base
+from backend.database import Base
 import enum
 
 class User(Base):
@@ -12,6 +12,9 @@ class User(Base):
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(255))
     is_active = Column(Boolean, default=True)
+
+    # This must match the 'back_populates' name used in the BillOfLading model
+    bl_records = relationship("BillOfLading", back_populates="owner")
 
 class AnalysisStatus(enum.Enum):
     PENDING = "pending"

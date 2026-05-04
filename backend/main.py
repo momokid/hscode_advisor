@@ -6,12 +6,12 @@ from typing import List
 from google import genai
 import json
 from dotenv import load_dotenv
-from database import engine, get_db
-from models import Base, BillOfLading, Container
-from schemas import BLCreate, BLResponse
-from parser import FreightParser
-from services.pdf_handler import PDFHandler
-from routes import auth,shipments # Adjust import based on your folder structure
+from backend.database import engine, get_db
+from backend.models import Base, BillOfLading, Container
+from backend.schemas import BLCreate, BLResponse
+from backend.parser import FreightParser
+from backend.services.pdf_handler import PDFHandler
+from backend.routes import auth, shipments
 import os
 
 # Load environment variables
